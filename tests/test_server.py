@@ -1,0 +1,43 @@
+from fastapi.testclient import TestClient
+
+from voice_assistant import Server
+from voice_assistant.llm import DummyLLM
+from voice_assistant.stt import DummySTT
+from voice_assistant.tts import DummyTTS
+
+
+def test_server(audio_test_file):
+
+    llm_message = "model answer"
+    user_message = "user message"
+
+    llm = DummyLLM(message=llm_message)
+    stt = DummySTT(message=user_message)
+    server = Server(tts=None, llm=llm, stt=stt, host="127.0.0.1", port=8080)
+    client = TestClient(server.app)
+
+    messages = [
+        {"role": "system", "content": "You are a useful assistant"},
+        {"role": "user", "content": "what is the capital of France ?"}
+    ]
+
+    r = client.post(
+        url='/v1/chat/completions',
+        json={"messages": messages}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["choices"][0]["message"]["content"] == llm_message
+
+    r = client.post(
+        url='/v1/audio/transcriptions',
+        files={"file": audio_test_file.read_bytes()}
+    )
+
+    assert r.status_code == 200
+    assert r.json()["text"] == user_message
+    
+    r = client.get("/v1/models")
+    
+    assert r.status_code == 200
+    assert r.json()["data"][0]["id"] == llm.model_name

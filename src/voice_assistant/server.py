@@ -1,0 +1,81 @@
+import json
+
+from fastapi import FastAPI, UploadFile, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+import uvicorn
+
+from .tts import TTS
+from .llm import LLM
+from .stt import STT
+
+
+class ChatRequest(BaseModel):
+    messages: list[dict]  # [{"role": "system" | "user" | "assistant", "content": "..."}]
+    tools: list[dict] | None = None
+    stream: bool = False
+
+
+class SpeechRequest(BaseModel):
+    input: str  # the text to speak
+    response_format: str = "pcm"  # OpenAI defaults to mp3; this server only sends pcm
+
+
+class Server:
+
+    def __init__(
+        self,
+        tts: TTS,
+        stt: STT,
+        llm: LLM,
+        host: str = "127.0.0.1",
+        port: int = 8080,
+    ):
+
+        self.tts = tts
+        self.stt = stt
+        self.llm = llm
+        self.host = host
+        self.port = port
+        self.init_app()
+
+    def init_app(self):
+        self.app = FastAPI()
+
+        @self.app.get("/v1/models")
+        def models():
+            return {
+                "object": "list",
+                "data": [
+                    {
+                        "id": self.llm.model_name,
+                    }
+                ]
+            }
+
+        @self.app.post("/v1/chat/completions")
+        def chat(req: ChatRequest):
+            parts = self.llm.answer(req.messages)
+            if not req.stream:
+                return {"choices": [{"message": {"role": "assistant", "content": "".join(parts)}}]}
+
+            def events():
+                for text in parts:
+                    yield f"data: {json.dumps({'choices': [{'delta': {'content': text}}]})}\n\n"
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(events(), media_type="text/event-stream")
+
+        @self.app.post("/v1/audio/transcriptions")
+        def transcription(file: UploadFile):
+            return {"text": self.stt.transcribe(file.file.read())}
+        
+        @self.app.post("/v1/audio/speech")
+        def speak(req: SpeechRequest):
+            if req.response_format != "pcm":
+                raise HTTPException(400, "Only pcm is available as a response format")
+        
+            return StreamingResponse(self.tts.speak(req.input), media_type="audio/pcm")
+
+    def run(self) -> None:
+        uvicorn.run(self.app, host=self.host, port=self.port)
