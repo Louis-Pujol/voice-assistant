@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterator, AsyncIterator
 
 
 class LLM(ABC):
@@ -16,7 +16,7 @@ class LLM(ABC):
         self.max_tokens = max_tokens
 
     @abstractmethod
-    def answer(self, messages) -> str:
+    async def answer(self, messages) -> AsyncIterator:
         pass
 
 
