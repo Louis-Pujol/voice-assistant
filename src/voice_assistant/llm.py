@@ -14,7 +14,7 @@ The answer method is asynchronous to avoid blocking all the server during the re
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, AsyncIterator
+from collections.abc import AsyncIterator
 
 
 class LLM(ABC):
@@ -32,14 +32,17 @@ class LLM(ABC):
 
     @abstractmethod
     def answer(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
-        """Generate the assistant's reply to a conversation, as a stream of text chunks.
+        """Generate the assistant's reply to a conversation.
+        
+        The reply is as a stream of text chunks.
 
         Args:
             messages (list[dict[str, str]]): conversation history
 
         Returns:
             AsyncIterator: an asynchronous iterator that gives the
-                assistant answer chunk by chunk 
+                assistant answer chunk by chunk.
+
         """
         ...
 
