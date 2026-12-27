@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "voice_assistant"
 version = "0.1.0"
-description = "Locally running voice assistant"
+description = "Voice assistant"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -19,7 +19,10 @@ dependencies = [
 [project.optional-dependencies]
 whisper = ["faster-whisper"]
 pocket-tts = ["torch", "pocket-tts"]
-test = ["pytest"]
+test = ["pytest", "pytest-cov"]
 
 [project.scripts]
 my-cli = "my_package.cli:main"
+
+[tool.pytest]
+addopts = ["-ra", "--cov=src/voice_assistant", "--cov-report=html"]
