@@ -11,14 +11,14 @@ from .stt import STT
 
 
 class ChatRequest(BaseModel):
-    messages: list[dict]  # [{"role": "system" | "user" | "assistant", "content": "..."}]
+    messages: list[dict]
     tools: list[dict] | None = None
     stream: bool = False
 
 
 class SpeechRequest(BaseModel):
-    input: str  # the text to speak
-    response_format: str = "pcm"  # OpenAI defaults to mp3; this server only sends pcm
+    text: str
+    response_format: str = "pcm"
 
 
 class Server:
@@ -30,7 +30,7 @@ class Server:
         llm: LLM,
         host: str = "127.0.0.1",
         port: int = 8080,
-    ):
+    ) -> None:
 
         self.tts = tts
         self.stt = stt
@@ -57,7 +57,16 @@ class Server:
         def chat(req: ChatRequest):
             parts = self.llm.answer(req.messages)
             if not req.stream:
-                return {"choices": [{"message": {"role": "assistant", "content": "".join(parts)}}]}
+                return {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": "".join(parts)
+                            }
+                        }
+                    ]
+                }
 
             def events():
                 for text in parts:
@@ -73,9 +82,13 @@ class Server:
         @self.app.post("/v1/audio/speech")
         def speak(req: SpeechRequest):
             if req.response_format != "pcm":
-                raise HTTPException(400, "Only pcm is available as a response format")
+                msg = "Only pcm is available as a response format"
+                raise HTTPException(400, msg)
         
-            return StreamingResponse(self.tts.speak(req.input), media_type="audio/pcm")
+            return StreamingResponse(
+                self.tts.speak(req.text),
+                media_type="audio/pcm"
+            )
 
     def run(self) -> None:
         uvicorn.run(self.app, host=self.host, port=self.port)

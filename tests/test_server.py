@@ -13,7 +13,8 @@ def test_server(audio_test_file):
 
     llm = DummyLLM(message=llm_message)
     stt = DummySTT(message=user_message)
-    server = Server(tts=None, llm=llm, stt=stt, host="127.0.0.1", port=8080)
+    tts = DummyTTS()
+    server = Server(tts=tts, llm=llm, stt=stt, host="127.0.0.1", port=8080)
     client = TestClient(server.app)
 
     messages = [
@@ -28,6 +29,16 @@ def test_server(audio_test_file):
 
     assert r.status_code == 200
     assert r.json()["choices"][0]["message"]["content"] == llm_message
+    
+    r = client.post(
+            url='/v1/chat/completions',
+            json={"messages": messages, "stream": True}
+        )
+    
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert llm_message in r.text
+    assert r.text.endswith("data: [DONE]\n\n")
 
     r = client.post(
         url='/v1/audio/transcriptions',
@@ -41,3 +52,12 @@ def test_server(audio_test_file):
     
     assert r.status_code == 200
     assert r.json()["data"][0]["id"] == llm.model_name
+    
+    r = client.post(
+        url="/v1/audio/speech",
+        json={"text": "test"}
+    )
+    
+    assert r.status_code == 200
+    assert isinstance(r.content, bytes)
+    assert r.headers["content-type"] == "audio/pcm"
