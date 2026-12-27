@@ -31,7 +31,7 @@ class LLM(ABC):
         self.max_tokens = max_tokens
 
     @abstractmethod
-    async def answer(self, messages: list[dict[str, str]]) -> AsyncIterator:
+    def answer(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
         """Generate the assistant's reply to a conversation, as a stream of text chunks.
 
         Args:
@@ -41,7 +41,7 @@ class LLM(ABC):
             AsyncIterator: an asynchronous iterator that gives the
                 assistant answer chunk by chunk 
         """
-        pass
+        ...
 
 
 class DummyLLM(LLM):
@@ -60,5 +60,5 @@ class DummyLLM(LLM):
         )
         self.message = message
 
-    def answer(self, messages) -> Iterator[str]:
+    async def answer(self, messages) -> AsyncIterator[str]:
         yield self.message
