@@ -17,7 +17,7 @@ class ChatRequest(BaseModel):
 
 
 class SpeechRequest(BaseModel):
-    text: str
+    input: str
     response_format: str = "pcm"
 
 
@@ -86,7 +86,7 @@ class Server:
                 raise HTTPException(400, msg)
         
             return StreamingResponse(
-                self.tts.speak(req.text),
+                self.tts.speak(req.input),
                 media_type="audio/pcm"
             )
 

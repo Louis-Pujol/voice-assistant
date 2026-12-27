@@ -19,7 +19,7 @@ class DummyTTS(TTS):
     def __init__(self) -> None:
         super().__init__()
 
-    def speak(self, text: str) -> Iterator[bytes]:
+    def speak(self, input: str) -> Iterator[bytes]:
         sample_rate = 24000
         # half a second of a 440 Hz beep, as int16 mono PCM
         samples = [

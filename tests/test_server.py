@@ -55,7 +55,7 @@ def test_server(audio_test_file):
     
     r = client.post(
         url="/v1/audio/speech",
-        json={"text": "test"}
+        json={"input": "test"}
     )
     
     assert r.status_code == 200
