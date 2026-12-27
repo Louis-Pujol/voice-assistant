@@ -13,7 +13,8 @@ dependencies = [
     "uvicorn",
     "requests",
     "websockets",
-    "numpy"
+    "numpy",
+    "python-multipart"
 ]
 
 [project.optional-dependencies]
