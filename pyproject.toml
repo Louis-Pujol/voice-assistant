@@ -22,8 +22,6 @@ whisper = ["faster-whisper"]
 pocket-tts = ["torch", "pocket-tts"]
 test = ["pytest", "pytest-cov", "httpx2"]
 
-[project.scripts]
-my-cli = "my_package.cli:main"
 
 [tool.pytest]
 addopts = ["-ra", "--cov=src/voice_assistant", "--cov-report=html"]
