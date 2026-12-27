@@ -4,7 +4,7 @@ from voice_assistant.llm import OpenAICompatibleLLM
 
 # The expected output is a hard copy of the answer
 # from tests\data\openrouter_stream.txt - if this
-# file is regenerate with the script scripts\capture_openrouter_stream.py
+# file is regenerated with the script scripts\capture_openrouter_stream.py
 # this should be updated
 EXPECTED_OUTPUT = "The capital of France is **Paris**."
 
