@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 whisper = ["faster-whisper"]
 pocket-tts = ["torch", "pocket-tts"]
-test = ["pytest", "pytest-cov"]
+test = ["pytest", "pytest-cov", "pytest-httpserver", "pytest-asyncio"]
 
 
 [tool.pytest]

@@ -41,7 +41,9 @@ def capture_openrouter_stream(filename: str = ""):
                 "messages": [
                     {"role": "system", "content": "You are a useful assistant"},
                     {"role": "user", "content": "What is the capital of France ?"}
-                ]
+                ],
+                "temperature": 0,
+                "top_k": 1,
             }
         ) as r:
 
