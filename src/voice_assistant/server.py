@@ -54,22 +54,23 @@ class Server:
             }
 
         @self.app.post("/v1/chat/completions")
-        def chat(req: ChatRequest):
+        async def chat(req: ChatRequest):
             parts = self.llm.answer(req.messages)
+            
             if not req.stream:
                 return {
                     "choices": [
                         {
                             "message": {
                                 "role": "assistant",
-                                "content": "".join(parts)
+                                "content": "".join([part async for part in parts])
                             }
                         }
                     ]
                 }
 
-            def events():
-                for text in parts:
+            async def events():
+                async for text in parts:
                     yield f"data: {json.dumps({'choices': [{'delta': {'content': text}}]})}\n\n"
                 yield "data: [DONE]\n\n"
 
@@ -78,13 +79,13 @@ class Server:
         @self.app.post("/v1/audio/transcriptions")
         def transcription(file: UploadFile):
             return {"text": self.stt.transcribe(file.file.read())}
-        
+
         @self.app.post("/v1/audio/speech")
         def speak(req: SpeechRequest):
             if req.response_format != "pcm":
                 msg = "Only pcm is available as a response format"
                 raise HTTPException(400, msg)
-        
+
             return StreamingResponse(
                 self.tts.speak(req.input),
                 media_type="audio/pcm"

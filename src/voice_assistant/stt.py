@@ -13,7 +13,7 @@ class STT(ABC):
 
 class DummySTT(STT):
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str = "Dummy transcription") -> None:
         super().__init__()
         self.message = message
 
