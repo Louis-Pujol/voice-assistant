@@ -38,6 +38,26 @@ async def test_openai_compatible_llm(completion_server, model_name, httpserver, 
         assert request.headers["Authorization"] == f"Bearer {api_key}"
     else:
         assert "Authorization" not in request.headers  # No API key
+    
+
+@pytest.mark.asyncio
+async def test_extra_body(completion_server, model_name, httpserver):
+    llm = OpenAICompatibleLLM(model_name=model_name, url=completion_server, extra_body={"reasoning": {"enabled": False}, "stream": False})
+    messages = [{"role": "user", "content": "What is the capital of France ?"}]
+
+    # Consume the stream and collect the chunks
+    output = []
+    async for chunk in llm.answer(messages=messages):
+        output.append(chunk)
+
+    assert "".join(output) == EXPECTED_OUTPUT
+    assert len(httpserver.log) == 1
+    request, _response = httpserver.log[0]
+    body = request.get_json()
+
+    assert body["reasoning"] == {"enabled": False}
+    # stream is True and is not overridden by extra_body
+    assert body["stream"] is True
 
 @pytest.mark.asyncio
 async def test_server_error(httpserver):
