@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from voice_assistant import Server
@@ -83,3 +85,38 @@ def test_stt_language(audio_test_file):
 
     assert r.status_code == 200
     assert r.json()["text"] == "none"
+
+
+def test_llm_params_override():
+    class ParamsLLM(DummyLLM):
+        async def answer(
+            self, messages: list[dict[str, str]], *, params: dict[str, Any] | None = None
+        ):
+
+            for k, v in params.items():
+                yield f"{k}: {v}"
+
+    llm = ParamsLLM()
+    stt = DummySTT()
+    tts = DummyTTS()
+    server = Server(tts=tts, llm=llm, stt=stt, host="127.0.0.1", port=8080)
+    client = TestClient(server.app)
+
+    params = {"temperature": 0.8, "model": "chatgpt-latest", "stream": False}
+    messages = [
+        {"role": "system", "content": "You are a useful assistant"},
+        {"role": "user", "content": "what is the capital of France ?"},
+    ]
+
+    r = client.post(
+        url="/v1/chat/completions",
+        json={"messages": messages, **params},
+    )
+
+    assert r.status_code == 200
+    text = r.json()["choices"][0]["message"]["content"]
+
+    assert "temperature: 0.8" in text
+    assert "model: chatgpt-latest" in text
+    assert "tools" not in text
+    assert "stream" not in text

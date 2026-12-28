@@ -4,7 +4,7 @@ from typing import Annotated
 import uvicorn
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from .llm import LLM
 from .stt import STT
@@ -15,6 +15,7 @@ class ChatRequest(BaseModel):
     messages: list[dict]
     tools: list[dict] | None = None
     stream: bool = False
+    model_config = ConfigDict(extra="allow")
 
 
 class SpeechRequest(BaseModel):
@@ -55,7 +56,9 @@ class Server:
 
         @self.app.post("/v1/chat/completions")
         async def chat(req: ChatRequest):
-            parts = self.llm.answer(req.messages)
+
+            params = {k: v for k, v in req if k not in ["messages", "tools", "stream"]}
+            parts = self.llm.answer(req.messages, params=params)  # asynchronous generator
 
             if not req.stream:
                 return {
