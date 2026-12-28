@@ -136,7 +136,7 @@ class OpenAICompatibleLLM(LLM):
         ) as r:
             
             r.raise_for_status()
-            # r.json does not work on stremaing, we need a async for
+            # r.json does not work on streaming, we need a async for
             async for chunk in r.aiter_lines():
                 if chunk.startswith("data:"):
                     if chunk == "data: [DONE]":
