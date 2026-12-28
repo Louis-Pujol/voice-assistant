@@ -1,6 +1,4 @@
 import pytest
-from pathlib import Path
-
 
 from voice_assistant.stt import FasterWhisperSTT
 
