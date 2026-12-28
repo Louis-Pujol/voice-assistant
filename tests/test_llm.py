@@ -41,11 +41,11 @@ async def test_openai_compatible_llm(completion_server, model_name, httpserver, 
 
 
 @pytest.mark.asyncio
-async def test_extra_body(completion_server, model_name, httpserver):
+async def test_params_override(completion_server, model_name, httpserver):
     llm = OpenAICompatibleLLM(
         model_name=model_name,
         url=completion_server,
-        extra_body={"reasoning": {"enabled": False}, "stream": False},
+        default_params={"reasoning": {"enabled": False}, "stream": False, "temperature": 0.8},
     )
     messages = [{"role": "user", "content": "What is the capital of France ?"}]
 
@@ -56,12 +56,29 @@ async def test_extra_body(completion_server, model_name, httpserver):
 
     assert "".join(output) == EXPECTED_OUTPUT
     assert len(httpserver.log) == 1
-    request, _response = httpserver.log[0]
+    request, _response = httpserver.log[-1]
     body = request.get_json()
 
     assert body["reasoning"] == {"enabled": False}
-    # stream is True and is not overridden by extra_body
+    assert body["model"] == model_name
+    assert body["temperature"] == 0.8
+    # stream is True and is not overridden by default_params
     assert body["stream"] is True
+
+    # params overrides default params, but messages and stream are not supposed to be overridden
+    params = {"model": "chatgpt-latest", "temperature": 0.6, "stream": False, "messages": []}
+
+    async for chunk in llm.answer(messages=messages, params=params):
+        output.append(chunk)
+
+    request, _response = httpserver.log[-1]
+    body = request.get_json()
+
+    assert body["reasoning"] == {"enabled": False}  # Still default
+    assert body["model"] == "chatgpt-latest"  # Updated
+    assert body["temperature"] == 0.6  # Updated
+    assert body["messages"] == messages  # Not override
+    assert body["stream"] is True  # Not override
 
 
 @pytest.mark.asyncio
