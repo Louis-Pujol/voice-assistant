@@ -21,7 +21,7 @@ llm = OpenAICompatibleLLM(
     model_name="qwen/qwen4-35b-a3b",
     url="https://openrouter.ai/api/v1",
     api_key=api_key,
-    extra_body={"reasoning": {"enabled": False}},
+    default_params={"reasoning": {"enabled": False}},
 )
 
 tts = DummyTTS()

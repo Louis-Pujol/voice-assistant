@@ -58,7 +58,6 @@ with gr.Blocks() as app:
     with gr.Row():
         model = gr.Textbox(value="qwen/qwen4-35b-a3b", label="Model")
         reasoning = gr.Checkbox(value=False, label="Reasoning enabled")
-        max_tokens = gr.Checkbox(value=False, label="Reasoning enabled")
         language = gr.Dropdown(choices=["fr", "en"], value="fr", label="Transcription language")
 
     chatbot = gr.Chatbot()
