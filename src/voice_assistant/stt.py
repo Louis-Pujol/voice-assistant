@@ -28,7 +28,7 @@ class FasterWhisperSTT(STT):
     def __init__(
         self,
         model_size_or_path: str = "small",
-        device: str="cpu",
+        device: str = "cpu",
         compute_type: str = "int8",
         language: str | None = None,
         extra_whisper_model_params: dict[str, Any] | None = None
@@ -45,12 +45,11 @@ class FasterWhisperSTT(STT):
         }
         self.whisper_model = WhisperModel(**params)
         self.language = language
-       
-    
+
     def transcribe(self, audio: bytes) -> str:
-        
+
         buffer = io.BytesIO(audio)
         segments, _ =  self.whisper_model.transcribe(audio=buffer, language=self.language)
-        
+
         return "".join([seg.text for seg in segments]).strip()
 
