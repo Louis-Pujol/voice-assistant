@@ -1,13 +1,13 @@
 import json
 
-from fastapi import FastAPI, UploadFile, HTTPException
+import uvicorn
+from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-import uvicorn
 
-from .tts import TTS
 from .llm import LLM
 from .stt import STT
+from .tts import TTS
 
 
 class ChatRequest(BaseModel):
@@ -22,7 +22,6 @@ class SpeechRequest(BaseModel):
 
 
 class Server:
-
     def __init__(
         self,
         tts: TTS,
@@ -50,20 +49,20 @@ class Server:
                     {
                         "id": self.llm.model_name,
                     }
-                ]
+                ],
             }
 
         @self.app.post("/v1/chat/completions")
         async def chat(req: ChatRequest):
             parts = self.llm.answer(req.messages)
-            
+
             if not req.stream:
                 return {
                     "choices": [
                         {
                             "message": {
                                 "role": "assistant",
-                                "content": "".join([part async for part in parts])
+                                "content": "".join([part async for part in parts]),
                             }
                         }
                     ]
@@ -86,10 +85,7 @@ class Server:
                 msg = "Only pcm is available as a response format"
                 raise HTTPException(400, msg)
 
-            return StreamingResponse(
-                self.tts.speak(req.input),
-                media_type="audio/pcm"
-            )
+            return StreamingResponse(self.tts.speak(req.input), media_type="audio/pcm")
 
     def run(self) -> None:
         uvicorn.run(self.app, host=self.host, port=self.port)

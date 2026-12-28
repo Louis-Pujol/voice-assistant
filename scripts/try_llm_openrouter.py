@@ -1,5 +1,5 @@
-import os
 import asyncio
+import os
 from pprint import pprint
 
 from voice_assistant.llm import OpenAICompatibleLLM
@@ -12,9 +12,7 @@ if api_key is None:
     raise ValueError(msg)
 
 llm = OpenAICompatibleLLM(
-    model_name="qwen/qwen4-35b-a3b",
-    url="https://openrouter.ai/api/v1",
-    api_key=api_key
+    model_name="qwen/qwen4-35b-a3b", url="https://openrouter.ai/api/v1", api_key=api_key
 )
 
 messages = [

@@ -1,5 +1,5 @@
-import pytest
 import httpx2
+import pytest
 
 from voice_assistant.llm import OpenAICompatibleLLM
 
@@ -15,7 +15,7 @@ async def test_openai_compatible_llm(completion_server, model_name, httpserver, 
     llm = OpenAICompatibleLLM(model_name=model_name, url=completion_server, api_key=api_key)
     messages = [
         {"role": "system", "content": "You are a helpful assistant"},
-        {"role": "user", "content": "What is the capital of France ?"}
+        {"role": "user", "content": "What is the capital of France ?"},
     ]
 
     # Consume the stream and collect the chunks
@@ -32,17 +32,21 @@ async def test_openai_compatible_llm(completion_server, model_name, httpserver, 
     assert body["model"] == model_name
     assert body["messages"] == messages
     assert body["stream"] is True
-    
+
     if api_key:
         assert "Authorization" in request.headers
         assert request.headers["Authorization"] == f"Bearer {api_key}"
     else:
         assert "Authorization" not in request.headers  # No API key
-    
+
 
 @pytest.mark.asyncio
 async def test_extra_body(completion_server, model_name, httpserver):
-    llm = OpenAICompatibleLLM(model_name=model_name, url=completion_server, extra_body={"reasoning": {"enabled": False}, "stream": False})
+    llm = OpenAICompatibleLLM(
+        model_name=model_name,
+        url=completion_server,
+        extra_body={"reasoning": {"enabled": False}, "stream": False},
+    )
     messages = [{"role": "user", "content": "What is the capital of France ?"}]
 
     # Consume the stream and collect the chunks
@@ -59,26 +63,24 @@ async def test_extra_body(completion_server, model_name, httpserver):
     # stream is True and is not overridden by extra_body
     assert body["stream"] is True
 
+
 @pytest.mark.asyncio
 async def test_server_error(httpserver):
     """Define a mock server that always responds with 401 and
     checks that OpenAICompatibleLLM raises the right error
     """
-    
+
     handler = httpserver.expect_request("/v1/chat/completions", method="POST")
-    handler.respond_with_data(
-        "Error",
-        status=401
-    )
-     
+    handler.respond_with_data("Error", status=401)
+
     llm = OpenAICompatibleLLM(model_name="model", url=httpserver.url_for("/v1"))
     messages = [
         {"role": "system", "content": "You are a helpful assistant"},
-        {"role": "user", "content": "What is the capital of France ?"}
+        {"role": "user", "content": "What is the capital of France ?"},
     ]
-    
+
     with pytest.raises(httpx2.HTTPStatusError) as exc_info:
         async for _chunk in llm.answer(messages):
             pass
-        
+
     assert exc_info.value.response.status_code == 401

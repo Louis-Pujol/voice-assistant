@@ -21,9 +21,15 @@ dependencies = [
 [project.optional-dependencies]
 faster-whisper = ["faster-whisper>=1.2.1", "av<19"] # faster-whisper 1.2.1 needs av<19
 pocket-tts = ["torch", "pocket-tts"]
+dev = ["pre-commit", "ruff"]
 test = ["pytest", "pytest-cov", "pytest-httpserver", "pytest-asyncio"]
-
 
 [tool.pytest]
 addopts = ["-ra", "--cov=src/voice_assistant", "--cov-report=html"]
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

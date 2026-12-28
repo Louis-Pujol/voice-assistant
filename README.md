@@ -8,12 +8,12 @@ The first feature is a FastAPI server with `/v1/chat/completions`, `/v1/audio/tr
 
 The server needs three elements:
 - LLM
-- STT 
+- STT
 - TTS
 
 ## Clients
 
 Next goal will be to connect this server to different clients. Ideas:
 - Opencode or other coding harness
-- OpenwebUI 
+- OpenwebUI
 - Custom app: chat with a document (ebook or pdf)
