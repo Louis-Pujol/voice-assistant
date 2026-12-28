@@ -1,4 +1,5 @@
 import pytest
+import httpx2
 
 from voice_assistant.llm import OpenAICompatibleLLM
 
@@ -7,10 +8,11 @@ from voice_assistant.llm import OpenAICompatibleLLM
 EXPECTED_OUTPUT = "The capital of France is **Paris**."
 
 
+@pytest.mark.parametrize("api_key", ("sk-test", None))
 @pytest.mark.asyncio
-async def test_openai_compatible_llm(completion_server, model_name, httpserver):
+async def test_openai_compatible_llm(completion_server, model_name, httpserver, api_key):
 
-    llm = OpenAICompatibleLLM(model_name=model_name, url=completion_server)
+    llm = OpenAICompatibleLLM(model_name=model_name, url=completion_server, api_key=api_key)
     messages = [
         {"role": "system", "content": "You are a helpful assistant"},
         {"role": "user", "content": "What is the capital of France ?"}
@@ -31,4 +33,32 @@ async def test_openai_compatible_llm(completion_server, model_name, httpserver):
     assert body["messages"] == messages
     assert body["stream"] is True
     
-    assert "authorization" not in request.headers  # No API key
+    if api_key:
+        assert "Authorization" in request.headers
+        assert request.headers["Authorization"] == f"Bearer {api_key}"
+    else:
+        assert "Authorization" not in request.headers  # No API key
+
+@pytest.mark.asyncio
+async def test_server_error(httpserver):
+    """Define a mock server that always responds with 401 and
+    checks that OpenAICompatibleLLM raises the right error
+    """
+    
+    handler = httpserver.expect_request("/v1/chat/completions", method="POST")
+    handler.respond_with_data(
+        "Error",
+        status=401
+    )
+     
+    llm = OpenAICompatibleLLM(model_name="model", url=httpserver.url_for("/v1"))
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant"},
+        {"role": "user", "content": "What is the capital of France ?"}
+    ]
+    
+    with pytest.raises(httpx2.HTTPStatusError) as exc_info:
+        async for _chunk in llm.answer(messages):
+            pass
+        
+    assert exc_info.value.response.status_code == 401
