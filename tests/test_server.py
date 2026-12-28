@@ -49,3 +49,37 @@ def test_server(audio_test_file):
     assert r.status_code == 200
     assert isinstance(r.content, bytes)
     assert r.headers["content-type"] == "audio/pcm"
+
+
+def test_stt_language(audio_test_file):
+
+    llm_message = "model answer"
+    user_message = "user message"
+
+    class LanguageSTT(DummySTT):
+        def transcribe(self, audio, *, language=None) -> str:
+            return language if language else "none"
+
+    llm = DummyLLM(message=llm_message)
+    stt = LanguageSTT(message=user_message)
+    tts = DummyTTS()
+    server = Server(tts=tts, llm=llm, stt=stt, host="127.0.0.1", port=8080)
+    client = TestClient(server.app)
+
+    for language in ["fr", "en"]:
+        r = client.post(
+            url="/v1/audio/transcriptions",
+            files={"file": audio_test_file.read_bytes()},
+            data={"language": language},
+        )
+
+        assert r.status_code == 200
+        assert r.json()["text"] == language
+
+    r = client.post(
+        url="/v1/audio/transcriptions",
+        files={"file": audio_test_file.read_bytes()},
+    )
+
+    assert r.status_code == 200
+    assert r.json()["text"] == "none"

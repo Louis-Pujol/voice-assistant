@@ -5,7 +5,7 @@ from typing import Any
 
 class STT(ABC):
     @abstractmethod
-    def transcribe(self, audio: bytes) -> str:
+    def transcribe(self, audio: bytes, *, language: str | None = None) -> str:
         pass
 
 
@@ -14,7 +14,7 @@ class DummySTT(STT):
         super().__init__()
         self.message = message
 
-    def transcribe(self, audio: bytes) -> str:
+    def transcribe(self, audio: bytes, *, language: str | None = None) -> str:
         return self.message
 
 
@@ -43,9 +43,10 @@ class FasterWhisperSTT(STT):
         self.whisper_model = WhisperModel(**params)
         self.language = language
 
-    def transcribe(self, audio: bytes) -> str:
+    def transcribe(self, audio: bytes, *, language: str | None = None) -> str:
 
         buffer = io.BytesIO(audio)
-        segments, _ = self.whisper_model.transcribe(audio=buffer, language=self.language)
+        language = self.language if language is None else language
+        segments, _ = self.whisper_model.transcribe(audio=buffer, language=language)
 
         return "".join([seg.text for seg in segments]).strip()

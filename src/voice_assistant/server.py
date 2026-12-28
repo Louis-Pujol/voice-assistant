@@ -1,7 +1,8 @@
 import json
+from typing import Annotated
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -76,8 +77,9 @@ class Server:
             return StreamingResponse(events(), media_type="text/event-stream")
 
         @self.app.post("/v1/audio/transcriptions")
-        def transcription(file: UploadFile):
-            return {"text": self.stt.transcribe(file.file.read())}
+        def transcription(file: UploadFile, language: Annotated[str | None, Form()] = None):
+
+            return {"text": self.stt.transcribe(file.file.read(), language=language)}
 
         @self.app.post("/v1/audio/speech")
         def speak(req: SpeechRequest):
