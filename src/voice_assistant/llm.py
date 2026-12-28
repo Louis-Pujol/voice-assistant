@@ -24,20 +24,21 @@ import httpx2
 
 
 class LLM(ABC):
-    def __init__(self, model_name, temperature: float = 0.7, max_tokens: int = 5000) -> None:
-
+    def __init__(self, model_name: str, default_params: dict[str, Any] | None = None) -> None:
         self.model_name = model_name
-        self.temperature = temperature
-        self.max_tokens = max_tokens
+        self.default_params = copy.deepcopy(default_params if default_params else {})
 
     @abstractmethod
-    def answer(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
+    def answer(
+        self, messages: list[dict[str, str]], *, params: dict[str, Any] | None = None
+    ) -> AsyncIterator[str]:
         """Generate the assistant's reply to a conversation.
 
         The reply is a stream of text chunks.
 
         Args:
             messages (list[dict[str, str]]): conversation history
+            params (dict[str, Any] | None): parameters overriding the default params for the model
 
         Returns:
             AsyncIterator: an asynchronous iterator that gives the
@@ -52,13 +53,13 @@ class DummyLLM(LLM):
         self,
         model_name: str = "dummy/model",
         message: str = "test",
-        temperature: float = 0.7,
-        max_tokens: int = 5000,
     ) -> None:
-        super().__init__(model_name=model_name, temperature=temperature, max_tokens=max_tokens)
+        super().__init__(model_name=model_name)
         self.message = message
 
-    async def answer(self, messages) -> AsyncIterator[str]:
+    async def answer(
+        self, messages: list[dict[str, str]], *, params: dict[str, Any] | None = None
+    ) -> AsyncIterator[str]:
         yield self.message
 
 
@@ -67,38 +68,34 @@ class OpenAICompatibleLLM(LLM):
         self,
         model_name: str,
         url: str,
+        *,
         api_key: str | None = None,
+        default_params: dict[str, Any] | None = None,
         client: httpx2.AsyncClient | None = None,
-        temperature: float = 0.7,
-        max_tokens: int = 5000,
-        extra_body: dict[str, Any] | None = None,
     ) -> None:
         """Client for an OpenAI compatible server (openrouter, vllm, llamacpp...)
 
         Args:
-            model_name (str): The model name, must be a valid name in the server
-            url (str): The server url - ending with /v1
+            model_name (str): Default model, must be a valid name on the server.
+            url (str): The server url, ending with /v1.
             api_key (str | None, optional): API key for the server. Defaults to None.
-            client (httpx2.AsyncClient | None, optional): Default is creating a httpx2.AsyncClient
-                with default parameters, you may need to pass your own client with non default
-                options e.g. a longer timeout. Defaults to None.
-            temperature (float, optional): Sampling temperature. Defaults to 0.7.
-            max_tokens (int, optional): Maximum number of tokens in the reply. Defaults to 5000.
-            extra_body (dict[str, Any]):Additional fields for the request body.
-                They cannot override the fields set by this class. Defaults to None.
+            default_params (dict[str, Any] | None, optional): Fields added to the body of
+                every request (temperature, max_tokens, reasoning...). They cannot override
+                "model", "messages" or "stream". Defaults to None.
+            client (httpx2.AsyncClient | None, optional): Pass your own client for non
+                default options, e.g. a longer timeout. Defaults to a new
+                httpx2.AsyncClient.
 
         Note:
-            the HTTP client is never closed. This is harmless for now,
-            but it will matter once the server shuts down cleanly or many
-            adapters are created. To do: add an async aclose method, and call
-            it from the server's lifespan at shutdown. If the user passes their
-            own client, they stay responsible for closing it. TODO
+            The HTTP client is never closed. This is harmless for now, but it will matter
+            once the server shuts down cleanly or many adapters are created.
+            TODO: add an async aclose method and call it from the server's lifespan.
+            A client passed by the user stays their responsibility.
         """
-        super().__init__(model_name, temperature, max_tokens)
+        super().__init__(model_name=model_name, default_params=default_params)
         self.url = url
         self.api_key = api_key
         self.client = client if client else httpx2.AsyncClient()
-        self.extra_body = copy.deepcopy(extra_body if extra_body else {})
 
     @property
     def headers(self):
@@ -116,14 +113,19 @@ class OpenAICompatibleLLM(LLM):
             raise ValueError(msg)
         self._url = value
 
-    async def answer(self, messages) -> AsyncIterator[str]:
-        """Read the LLM answer (streaming)
+    async def answer(
+        self, messages: list[dict[str, str]], *, params: dict[str, Any] | None = None
+    ) -> AsyncIterator[str]:
+        """Stream the assistant's reply to a conversation.
 
         Args:
-            messages (list[dict[str, str]]): conversation history
+            messages (list[dict[str, str]]): Conversation history.
+            params (dict[str, Any] | None, optional): Request fields for this call only.
+                They override default_params and the default model, but not "messages"
+                or "stream". Defaults to None.
 
         Yields:
-            str: the next chunk of text of the assistant's reply.
+            str: The next chunk of text of the assistant's reply.
         """
 
         async with self.client.stream(
@@ -131,13 +133,12 @@ class OpenAICompatibleLLM(LLM):
             url=self.url + "/chat/completions",
             headers=self.headers,
             json={
-                **self.extra_body,
+                **self.default_params,
                 "model": self.model_name,
+                **dict(params if params else {}),
                 "messages": messages,
                 "stream": True,
-                "max_tokens": self.max_tokens,
-                "temperature": self.temperature,
-            },  # Keys written after extra_body take priority over it
+            },  # Keys written last take priority
         ) as r:
             r.raise_for_status()
             # r.json does not work on streaming, we need an async for
