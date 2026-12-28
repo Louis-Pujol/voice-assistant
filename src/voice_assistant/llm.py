@@ -1,4 +1,4 @@
-""" The LLM object is responsible for handling text generation
+"""The LLM object is responsible for handling text generation
 
 For now it is assumed that this class connects to another LLM server (openrouter, llamacpp, vllm or
 any other OPENAI completion API compatible endpoint)
@@ -14,22 +14,17 @@ Notes:
 The answer method is asynchronous to avoid blocking all the server during the requests
 """
 
+import copy
+import json
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from typing import Any
-import copy
-import json
 
 import httpx2
 
-class LLM(ABC):
 
-    def __init__(
-        self,
-        model_name,
-        temperature: float = 0.7,
-        max_tokens: int = 5000
-    ) -> None:
+class LLM(ABC):
+    def __init__(self, model_name, temperature: float = 0.7, max_tokens: int = 5000) -> None:
 
         self.model_name = model_name
         self.temperature = temperature
@@ -53,19 +48,14 @@ class LLM(ABC):
 
 
 class DummyLLM(LLM):
-
     def __init__(
         self,
         model_name: str = "dummy/model",
         message: str = "test",
         temperature: float = 0.7,
-        max_tokens: int = 5000
+        max_tokens: int = 5000,
     ) -> None:
-        super().__init__(
-            model_name=model_name,
-            temperature=temperature,
-            max_tokens=max_tokens
-        )
+        super().__init__(model_name=model_name, temperature=temperature, max_tokens=max_tokens)
         self.message = message
 
     async def answer(self, messages) -> AsyncIterator[str]:
@@ -73,7 +63,6 @@ class DummyLLM(LLM):
 
 
 class OpenAICompatibleLLM(LLM):
-
     def __init__(
         self,
         model_name: str,
@@ -82,7 +71,7 @@ class OpenAICompatibleLLM(LLM):
         client: httpx2.AsyncClient | None = None,
         temperature: float = 0.7,
         max_tokens: int = 5000,
-        extra_body: dict[str, Any] | None = None
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         """Client for an OpenAI compatible server (openrouter, vllm, llamacpp...)
 
@@ -91,13 +80,13 @@ class OpenAICompatibleLLM(LLM):
             url (str): The server url - ending with /v1
             api_key (str | None, optional): API key for the server. Defaults to None.
             client (httpx2.AsyncClient | None, optional): Default is creating a httpx2.AsyncClient
-                with default parameters, you may need to pass your own client with non default options
-                e.g. a longer timeout. Defaults to None.
+                with default parameters, you may need to pass your own client with non default
+                options e.g. a longer timeout. Defaults to None.
             temperature (float, optional): Sampling temperature. Defaults to 0.7.
             max_tokens (int, optional): Maximum number of tokens in the reply. Defaults to 5000.
             extra_body (dict[str, Any]):Additional fields for the request body.
                 They cannot override the fields set by this class. Defaults to None.
-        
+
         Note:
             the HTTP client is never closed. This is harmless for now,
             but it will matter once the server shuts down cleanly or many
@@ -147,10 +136,9 @@ class OpenAICompatibleLLM(LLM):
                 "messages": messages,
                 "stream": True,
                 "max_tokens": self.max_tokens,
-                "temperature": self.temperature
-            }  # Keys written after extra_body take priority over it
+                "temperature": self.temperature,
+            },  # Keys written after extra_body take priority over it
         ) as r:
-
             r.raise_for_status()
             # r.json does not work on streaming, we need an async for
             async for chunk in r.aiter_lines():

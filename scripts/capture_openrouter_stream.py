@@ -1,4 +1,4 @@
-""" Openrouter stream capture
+"""Openrouter stream capture
 
 This script post a completion request to the openrouter openai API
 its interest is to generate a test file in tests:
@@ -10,9 +10,9 @@ Command to execute from the repo root:
 python ./scripts/capture_openrouter_stream.py -f ./tests/data/openrouter_stream.txt
 """
 
+import argparse
 import os
 from pathlib import Path
-import argparse
 
 import httpx2
 
@@ -40,13 +40,12 @@ def capture_openrouter_stream(filename: str = ""):
                 "stream": True,
                 "messages": [
                     {"role": "system", "content": "You are a useful assistant"},
-                    {"role": "user", "content": "What is the capital of France ?"}
+                    {"role": "user", "content": "What is the capital of France ?"},
                 ],
                 "temperature": 0,
                 "top_k": 1,
-            }
+            },
         ) as r:
-
             if r.is_error:
                 r.read()
                 print(r.text)
@@ -61,10 +60,9 @@ def capture_openrouter_stream(filename: str = ""):
 
 
 if __name__ == "__main__":
-
     parser = argparse.ArgumentParser(
         prog="CaptureOpenrouterStream",
-        description="Capture the openrouter stream from a completions request"
+        description="Capture the openrouter stream from a completions request",
     )
 
     parser.add_argument("-f", "--filename", default="")

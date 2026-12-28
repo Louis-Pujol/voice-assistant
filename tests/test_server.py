@@ -19,45 +19,33 @@ def test_server(audio_test_file):
 
     messages = [
         {"role": "system", "content": "You are a useful assistant"},
-        {"role": "user", "content": "what is the capital of France ?"}
+        {"role": "user", "content": "what is the capital of France ?"},
     ]
 
-    r = client.post(
-        url='/v1/chat/completions',
-        json={"messages": messages}
-    )
+    r = client.post(url="/v1/chat/completions", json={"messages": messages})
 
     assert r.status_code == 200
     assert r.json()["choices"][0]["message"]["content"] == llm_message
-    
-    r = client.post(
-            url='/v1/chat/completions',
-            json={"messages": messages, "stream": True}
-        )
-    
+
+    r = client.post(url="/v1/chat/completions", json={"messages": messages, "stream": True})
+
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
     assert llm_message in r.text
     assert r.text.endswith("data: [DONE]\n\n")
 
-    r = client.post(
-        url='/v1/audio/transcriptions',
-        files={"file": audio_test_file.read_bytes()}
-    )
+    r = client.post(url="/v1/audio/transcriptions", files={"file": audio_test_file.read_bytes()})
 
     assert r.status_code == 200
     assert r.json()["text"] == user_message
-    
+
     r = client.get("/v1/models")
-    
+
     assert r.status_code == 200
     assert r.json()["data"][0]["id"] == llm.model_name
-    
-    r = client.post(
-        url="/v1/audio/speech",
-        json={"input": "test"}
-    )
-    
+
+    r = client.post(url="/v1/audio/speech", json={"input": "test"})
+
     assert r.status_code == 200
     assert isinstance(r.content, bytes)
     assert r.headers["content-type"] == "audio/pcm"
