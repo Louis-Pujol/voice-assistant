@@ -5,7 +5,7 @@ import json
 
 @pytest.fixture
 def audio_test_file():
-    return Path(__file__).parent / "data" / "voice.wav"
+    return Path(__file__).parent / "data" / "voice.mp3"
 
 
 @pytest.fixture
