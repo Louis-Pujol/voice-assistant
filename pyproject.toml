@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gradio = ["gradio"]
 faster-whisper = ["faster-whisper>=1.2.1", "av<19"] # faster-whisper 1.2.1 needs av<19
 pocket-tts = ["torch", "pocket-tts"]
 dev = ["pre-commit", "ruff"]
