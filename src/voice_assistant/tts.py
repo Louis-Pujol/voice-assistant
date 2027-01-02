@@ -15,7 +15,7 @@ def to_int16(samples):
 
 class TTS(ABC):
     @abstractmethod
-    def speak(self, input: str) -> Iterator[bytes]:
+    def speak(self, input: str, params: dict[str, Any]) -> Iterator[bytes]:
         pass
 
 
