@@ -32,6 +32,7 @@ class DummyTTS(TTS):
             yield array("h", samples[i : i + 2400]).tobytes()
 
 
+accepted_language = ["fr", "en"]
 default_voices = {"fr": "estelle", "en": "alba"}
 
 
@@ -41,6 +42,12 @@ class PocketTTSConfig:
     voice: str | None = None
 
     def __post_init__(self):
+        if self.language not in accepted_language:
+            msg = (
+                f"Language not supported: {self.language}, supported languages: {accepted_language}"
+            )
+            raise ValueError(msg)
+
         if self.voice is None:
             object.__setattr__(self, "voice", default_voices[self.language])
 

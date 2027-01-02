@@ -12,6 +12,9 @@ def test_pocket_tts_config():
     assert custom.voice == "custom"
     assert custom.language == "fr"
 
+    with pytest.raises(ValueError, match="Language not supported"):
+        PocketTTSConfig(language="fjzef")
+
 
 def test_pocket_tts():
     pytest.importorskip("pocket_tts")
