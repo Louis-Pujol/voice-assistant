@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from array import array
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -24,7 +24,7 @@ class DummyTTS(TTS):
         super().__init__()
         self.sample_rate = 24000
 
-    def speak(self, input: str) -> Iterator[bytes]:
+    def speak(self, input: str, params: dict[str, Any] | None = None) -> Iterator[bytes]:
         sample_rate = 24000
         # half a second of a 440 Hz beep, as int16 mono PCM
         samples = [int(8000 * math.sin(2 * math.pi * 440 * i / sample_rate)) for i in range(12000)]
@@ -48,7 +48,8 @@ class PocketTTSConfig:
 class PocketTTS(TTS):
     def __init__(
         self,
-        default_config: PocketTTSConfig = PocketTTSConfig(),
+        default_language: Literal["fr", "en"] = "en",
+        default_voice: str | None = None,
         tts_first: float = 0.24,
         tts_next: float = 0.4,
     ):
@@ -56,7 +57,7 @@ class PocketTTS(TTS):
         from pocket_tts import TTSModel
 
         self.lock = threading.Lock()
-        self.default_config = default_config
+        self.default_config = PocketTTSConfig(language=default_language, voice=default_voice)
         self._TTSModel = TTSModel
         self._voices = {}
         self.tts_first = tts_first
@@ -79,11 +80,19 @@ class PocketTTS(TTS):
     def speak(
         self,
         input: str,
-        config: PocketTTSConfig | None = None,
+        params: dict[str, Any] | None = None,
         cancelled=None,
     ) -> Iterator[bytes]:
 
-        config = self.default_config if config is None else config
+        params = {} if params is None else params
+        if "language" not in params and "voice" not in params:
+            config = self.default_config
+        else:
+            config = PocketTTSConfig(
+                language=params.get("language", self.default_config.language),
+                voice=params.get("voice"),
+            )
+
         with self.lock:
             model, voice = self._load_voice(config=config)
             rate = model.sample_rate
