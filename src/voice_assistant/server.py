@@ -15,12 +15,14 @@ class ChatRequest(BaseModel):
     messages: list[dict]
     tools: list[dict] | None = None
     stream: bool = False
+    # https://pydantic.dev/docs/validation/latest/api/pydantic/config/
     model_config = ConfigDict(extra="allow")
 
 
 class SpeechRequest(BaseModel):
     input: str
     response_format: str = "pcm"
+    model_config = ConfigDict(extra="allow")
 
 
 class Server:
@@ -86,11 +88,19 @@ class Server:
 
         @self.app.post("/v1/audio/speech")
         def speak(req: SpeechRequest):
+
+            params = {k: v for k, v in req if k not in ["input", "response_format"]}
+
             if req.response_format != "pcm":
                 msg = "Only pcm is available as a response format"
                 raise HTTPException(400, msg)
 
-            return StreamingResponse(self.tts.speak(req.input), media_type="audio/pcm")
+            try:
+                chunks = self.tts.speak(req.input, params=params)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+
+            return StreamingResponse(chunks, media_type="audio/pcm")
 
     def run(self) -> None:
         uvicorn.run(self.app, host=self.host, port=self.port)

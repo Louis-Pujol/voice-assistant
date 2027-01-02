@@ -3,6 +3,12 @@
 Test transcription route:
 curl -F file=@file.mp3 http://127.0.0.1:8888/v1/audio/transcriptions
 
+Test speech route:
+curl -X POST http://127.0.0.1:8888/v1/audio/speech \
+    -H "Content-Type: application/json" \
+    -d '{"input": "This is a test."}' \
+    --output test.pcm
+ffplay -f s16le -ar 24000 -ac 1 test.pcm
 """
 
 import os
@@ -10,7 +16,7 @@ import os
 from voice_assistant import Server
 from voice_assistant.llm import OpenAICompatibleLLM
 from voice_assistant.stt import FasterWhisperSTT
-from voice_assistant.tts import DummyTTS
+from voice_assistant.tts import PocketTTS
 
 api_key = os.getenv("OPENROUTER_API_KEY")
 if api_key is None:
@@ -24,7 +30,7 @@ llm = OpenAICompatibleLLM(
     default_params={"reasoning": {"enabled": False}},
 )
 
-tts = DummyTTS()
+tts = PocketTTS(default_language="fr")
 stt = FasterWhisperSTT(
     model_size_or_path="large-v3-turbo", device="cuda", compute_type="float16", language="fr"
 )
