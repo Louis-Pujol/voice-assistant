@@ -1,7 +1,16 @@
 import math
+import threading
 from abc import ABC, abstractmethod
 from array import array
 from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Literal
+
+import numpy as np
+
+
+def to_int16(samples):
+    return (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
 
 
 class TTS(ABC):
@@ -13,6 +22,7 @@ class TTS(ABC):
 class DummyTTS(TTS):
     def __init__(self) -> None:
         super().__init__()
+        self.sample_rate = 24000
 
     def speak(self, input: str) -> Iterator[bytes]:
         sample_rate = 24000
@@ -20,3 +30,74 @@ class DummyTTS(TTS):
         samples = [int(8000 * math.sin(2 * math.pi * 440 * i / sample_rate)) for i in range(12000)]
         for i in range(0, len(samples), 2400):  # 0.1 s per chunk
             yield array("h", samples[i : i + 2400]).tobytes()
+
+
+default_voices = {"fr": "estelle", "en": "alba"}
+
+
+@dataclass(frozen=True)
+class PocketTTSConfig:
+    language: Literal["fr", "en"] = "en"
+    voice: str | None = None
+
+    def __post_init__(self):
+        if self.voice is None:
+            object.__setattr__(self, "voice", default_voices[self.language])
+
+
+class PocketTTS(TTS):
+    def __init__(
+        self,
+        default_config: PocketTTSConfig = PocketTTSConfig(),
+        tts_first: float = 0.24,
+        tts_next: float = 0.4,
+    ):
+        super().__init__()
+        from pocket_tts import TTSModel
+
+        self.lock = threading.Lock()
+        self.default_config = default_config
+        self._TTSModel = TTSModel
+        self._voices = {}
+        self.tts_first = tts_first
+        self.tts_next = tts_next
+
+        self.sample_rate = 24000
+
+    def _load_voice(self, config: PocketTTSConfig):
+
+        if config not in self._voices:
+            tts_lang = {"fr": "french", "en": "english"}
+            cfg = {"tts": tts_lang[config.language], "voice": config.voice}
+            # print(f"Loading Pocket TTS ({cfg['tts']})...")
+            model = self._TTSModel.load_model(language=cfg["tts"])
+
+            self._voices[config] = model, model.get_state_for_audio_prompt(cfg["voice"])
+
+        return self._voices[config]
+
+    def speak(
+        self,
+        input: str,
+        config: PocketTTSConfig | None = None,
+        cancelled=None,
+    ) -> Iterator[bytes]:
+
+        config = self.default_config if config is None else config
+        with self.lock:
+            model, voice = self._load_voice(config=config)
+            rate = model.sample_rate
+            if rate != self.sample_rate:
+                msg = (
+                    f"PocketTTS assumes a sample rate of {self.sample_rate}Hz"
+                    f" found {rate}Hz from the model configuration"
+                )
+                raise ValueError(msg)
+            parts, size = [], rate * self.tts_first
+            for part in model.generate_audio_stream(voice, input, stop=cancelled):
+                parts.append(part.numpy())
+                if sum(map(len, parts)) >= size:
+                    yield to_int16(np.concatenate(parts))
+                    parts, size = [], rate * self.tts_next
+            if parts:
+                yield to_int16(np.concatenate(parts))
