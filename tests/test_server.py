@@ -150,3 +150,18 @@ def test_tts_params_override():
     assert "voice: John" in output
     assert "input" not in output
     assert "response_format" not in output
+
+
+def test_tts_invalid_params():
+    class InvalidParamsTTS(DummyTTS):
+        def speak(self, input: str, *, params: dict[str, Any] | None = None):
+            msg = "Language not supported"
+            raise ValueError(msg)
+
+    server = Server(tts=InvalidParamsTTS(), llm=DummyLLM(), stt=DummySTT())
+    client = TestClient(server.app)
+
+    r = client.post(url="/v1/audio/speech", json={"input": "test", "language": "xx"})
+
+    assert r.status_code == 400
+    assert "Language not supported" in r.json()["detail"]

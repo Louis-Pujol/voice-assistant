@@ -95,9 +95,12 @@ class Server:
                 msg = "Only pcm is available as a response format"
                 raise HTTPException(400, msg)
 
-            return StreamingResponse(
-                self.tts.speak(req.input, params=params), media_type="audio/pcm"
-            )
+            try:
+                chunks = self.tts.speak(req.input, params=params)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+
+            return StreamingResponse(chunks, media_type="audio/pcm")
 
     def run(self) -> None:
         uvicorn.run(self.app, host=self.host, port=self.port)

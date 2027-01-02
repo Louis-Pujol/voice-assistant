@@ -101,6 +101,10 @@ class PocketTTS(TTS):
                 voice=params.get("voice"),
             )
 
+        return self._generate(input, config, cancelled)
+
+    def _generate(self, input: str, config: PocketTTSConfig, cancelled) -> Iterator[bytes]:
+
         with self.lock:
             model, voice = self._load_voice(config=config)
             rate = model.sample_rate
