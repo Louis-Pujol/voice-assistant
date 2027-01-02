@@ -120,3 +120,33 @@ def test_llm_params_override():
     assert "model: chatgpt-latest" in text
     assert "tools" not in text
     assert "stream" not in text
+
+
+def test_tts_params_override():
+    class ParamsTTS(DummyTTS):
+        def speak(self, input: str, *, params: dict[str, Any] | None = None):
+            for k, v in params.items():
+                yield f"{k}: {v}\n".encode()
+
+    llm = DummyLLM()
+    stt = DummySTT()
+    tts = ParamsTTS()
+
+    server = Server(tts=tts, llm=llm, stt=stt, host="127.0.0.1", port=8080)
+    client = TestClient(server.app)
+
+    params = {"language": "en", "voice": "John"}
+    input = "Read this"
+
+    r = client.post(
+        url="/v1/audio/speech",
+        json={"input": input, **params},
+    )
+
+    assert r.status_code == 200
+
+    output = r.content.decode()
+    assert "language: en" in output
+    assert "voice: John" in output
+    assert "input" not in output
+    assert "response_format" not in output
