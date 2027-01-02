@@ -10,11 +10,18 @@ from pathlib import Path
 
 import gradio as gr
 import httpx2
+import numpy as np
 
 SERVER_URL = "http://127.0.0.1:8888/v1"
 
+SYSTEM_PROMPT = """You are a helpful assistant
+You are in voice mode the text you write is supposed to be read aloud,
+write numbers in plain letters, never use emojis
+Prefer short answers if possible
+"""
 
-INITIAL_MESSAGES = [{"role": "system", "content": "You are a helpful assistant"}]
+
+INITIAL_MESSAGES = [{"role": "system", "content": SYSTEM_PROMPT}]
 
 
 def transcribe_and_complete(
@@ -52,6 +59,16 @@ def transcribe_and_complete(
     yield messages[1:]
 
 
+def read_aloud(messages: list[dict[str, str]], event: gr.SelectData) -> tuple[int, np.ndarray]:
+    # the chatbot hides the system message, hence the + 1
+    text = messages[event.index + 1]["content"]
+
+    response = httpx2.post(f"{SERVER_URL}/audio/speech", json={"input": text}, timeout=180)
+    response.raise_for_status()
+
+    return 24000, np.frombuffer(response.content, dtype="<i2")
+
+
 with gr.Blocks() as app:
     history = gr.State(INITIAL_MESSAGES.copy())
 
@@ -61,7 +78,9 @@ with gr.Blocks() as app:
         language = gr.Dropdown(choices=["fr", "en"], value="fr", label="Transcription language")
 
     chatbot = gr.Chatbot()
-    audio = gr.Audio(sources=["microphone"], type="filepath")
+    speaker = gr.Audio(autoplay=True, interactive=False)
+    chatbot.select(fn=read_aloud, inputs=history, outputs=speaker)
+    audio = gr.Audio(sources=["microphone"], type="filepath", interactive=True)
     audio.stop_recording(
         fn=transcribe_and_complete,
         inputs=[audio, history, language, model, reasoning],
