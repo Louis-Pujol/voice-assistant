@@ -15,7 +15,7 @@ def to_int16(samples):
 
 class TTS(ABC):
     @abstractmethod
-    def speak(self, input: str, params: dict[str, Any]) -> Iterator[bytes]:
+    def speak(self, input: str, *, params: dict[str, Any] | None = None) -> Iterator[bytes]:
         pass
 
 
@@ -24,7 +24,7 @@ class DummyTTS(TTS):
         super().__init__()
         self.sample_rate = 24000
 
-    def speak(self, input: str, params: dict[str, Any] | None = None) -> Iterator[bytes]:
+    def speak(self, input: str, *, params: dict[str, Any] | None = None) -> Iterator[bytes]:
         sample_rate = 24000
         # half a second of a 440 Hz beep, as int16 mono PCM
         samples = [int(8000 * math.sin(2 * math.pi * 440 * i / sample_rate)) for i in range(12000)]
@@ -80,6 +80,7 @@ class PocketTTS(TTS):
     def speak(
         self,
         input: str,
+        *,
         params: dict[str, Any] | None = None,
         cancelled=None,
     ) -> Iterator[bytes]:

@@ -59,11 +59,15 @@ def transcribe_and_complete(
     yield messages[1:]
 
 
-def read_aloud(messages: list[dict[str, str]], event: gr.SelectData) -> tuple[int, np.ndarray]:
+def read_aloud(
+    messages: list[dict[str, str]], language: str, event: gr.SelectData
+) -> tuple[int, np.ndarray]:
     # the chatbot hides the system message, hence the + 1
     text = messages[event.index + 1]["content"]
 
-    response = httpx2.post(f"{SERVER_URL}/audio/speech", json={"input": text}, timeout=180)
+    response = httpx2.post(
+        f"{SERVER_URL}/audio/speech", json={"input": text, "language": language}, timeout=180
+    )
     response.raise_for_status()
 
     return 24000, np.frombuffer(response.content, dtype="<i2")
@@ -75,11 +79,11 @@ with gr.Blocks() as app:
     with gr.Row():
         model = gr.Textbox(value="qwen/qwen4-35b-a3b", label="Model")
         reasoning = gr.Checkbox(value=False, label="Reasoning enabled")
-        language = gr.Dropdown(choices=["fr", "en"], value="fr", label="Transcription language")
+        language = gr.Dropdown(choices=["fr", "en"], value="fr", label="Language")
 
     chatbot = gr.Chatbot()
     speaker = gr.Audio(autoplay=True, interactive=False)
-    chatbot.select(fn=read_aloud, inputs=history, outputs=speaker)
+    chatbot.select(fn=read_aloud, inputs=[history, language], outputs=speaker)
     audio = gr.Audio(sources=["microphone"], type="filepath", interactive=True)
     audio.stop_recording(
         fn=transcribe_and_complete,
